@@ -53,7 +53,7 @@ public final class ModernAndroidActivity extends Activity {
     private void confirm(boolean boot){
         if(busy||running||starting||helper!=null)return;
         if(hasRom(this)){if(boot)begin(true);return;}
-        new AlertDialog.Builder(this).setTitle("Download Android 13 ROM").setMessage("Download the preconfigured Wayondroid LineageOS 20 .vrom directly (1.16 GB), then verify SHA-256. Several GB of free storage needed. No browser or separate APK.").setPositiveButton("Download",(d,w)->begin(boot)).setNegativeButton("Cancel",null).show();
+        new AlertDialog.Builder(this).setTitle("Download Android 13 ROM").setMessage("Download the preconfigured Wayondroid LineageOS 20 .vrom directly (1.16 GB), using up to 28 parallel connections, then verify SHA-256. Several GB of free storage needed. No browser or separate APK.").setPositiveButton("Download",(d,w)->begin(boot)).setNegativeButton("Cancel",null).show();
     }
     private void update(String s,long done,long total){ui.post(()->{if(closing)return;status.setText(s+(total>0?" · "+(done*100/total)+"%":""));progress.setIndeterminate(total<=0);if(total>0)progress.setProgress((int)(done*100/total));});}
     private void begin(boolean boot){

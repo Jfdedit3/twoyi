@@ -121,3 +121,7 @@ The launcher now downloads actual .7z rootfs files without opening a browser or 
 ## 0.7.0 experimental second engine: Android 13
 
 Android 8.1 continues to use the original Twoyi engine. Android 13 uses the rootless Wayondroid engine (tawcroot, binderd, gfxstream) in the same APK, with a preconfigured, SHA-256-pinned 1,157,079,790-byte LineageOS 20 GAPPS `.vrom` from the official Wayondroid GitHub release. The app downloads and unpacks it locally without opening another app. GPU is off by default for untested Xclipse devices; optional gfxstream is experimental. See `third_party/wayondroid/NOTICE.md` for exact engine source and GPL license. Android 10/12 still have no verified compatible runtime/ROM. No physical-device test of this integration has been performed.
+
+## 0.7.1 — parallel ROM downloads
+
+All built-in and custom ROM downloads use a shared downloader with up to 28 concurrent HTTP byte ranges. Completed segment bytes survive transient network failures and are reused on retry; each segment gets five attempts. A server that does not honor ranges falls back to one stream. Full SHA-256 is checked before a ROM is accepted. Parallel assembly temporarily needs approximately twice the compressed ROM size in free space; actual throughput depends on the network and server.

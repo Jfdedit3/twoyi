@@ -47,9 +47,9 @@ public class RomPickerActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(versions!=null)b.putInt("selection",versions.getSelectedItemPosition());}
     private void downloadOfficial(){
         if(RomCatalog.available(this,27)){message("Android 8.1 is already available.");return;}
-        new AlertDialog.Builder(this).setTitle("Download Android 8.1").setMessage("Download the original rootfs.7z directly over HTTPS, verify its SHA-256 and store it locally. No APK is downloaded. Wi-Fi recommended.")
+        new AlertDialog.Builder(this).setTitle("Download Android 8.1").setMessage("Download the original rootfs.7z over HTTPS with up to 28 parallel connections, verify its SHA-256 and store it locally. No APK is downloaded. Wi-Fi recommended.")
           .setPositiveButton("Download",(d,w)->task("Downloading official Android 8.1",()->RomCatalog.downloadFactory(this,(bytes,total)->runOnUiThread(()->{
-              if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android 8.1: "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
+              if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android 8.1 (up to 28 connections): "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
           })),()->message("Android 8.1 downloaded and verified. Select it and press Start."))).setNegativeButton("Cancel",null).show();
     }
     private void downloadSelected(int sdk){
@@ -62,7 +62,7 @@ public class RomPickerActivity extends Activity {
         EditText sha=new EditText(this);sha.setHint("SHA-256 (64 hex characters)");sha.setSingleLine(true);form.addView(sha);
         final String version=NAMES[versions.getSelectedItemPosition()];
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Download Android "+version+" ROM")
-          .setMessage("No official compatible download is known for this legacy engine. Enter a trusted direct HTTPS link to a Twoyi ARM64 rootfs .7z and its published SHA-256. Stock Android images and APKs are not supported. The ROM will be downloaded inside this app.")
+          .setMessage("No official compatible download is known for this legacy engine. Enter a trusted direct HTTPS link to a Twoyi ARM64 rootfs .7z and its published SHA-256. Stock Android images and APKs are not supported. The ROM will be downloaded inside this app with up to 28 parallel connections.")
           .setView(form).setPositiveButton("Download",null).setNegativeButton("Cancel",null).create();
         dialog.setOnShowListener(x->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String link=url.getText().toString().trim(),digest=sha.getText().toString().trim().toLowerCase(java.util.Locale.US);
@@ -70,7 +70,7 @@ public class RomPickerActivity extends Activity {
             if(!digest.matches("[0-9a-f]{64}")){sha.setError("Valid SHA-256 required");return;}
             dialog.dismiss();
             task("Downloading Android "+version,()->RomCatalog.downloadRom(this,sdk,link,digest,(bytes,total)->runOnUiThread(()->{
-                if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android "+version+": "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
+                if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android "+version+" (up to 28 connections): "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
             })),()->message("ROM downloaded and verified. Boot compatibility is not guaranteed. Press Start to install."));
         }));
         dialog.show();

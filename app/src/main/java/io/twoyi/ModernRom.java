@@ -21,28 +21,9 @@ final class ModernRom {
     static String hash(File f)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new BufferedInputStream(new FileInputStream(f))){byte[] b=new byte[1<<20];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}return hex(md.digest());}
     static synchronized void download(Context c,Progress cb)throws Exception{
         File root=base(c);if(!root.isDirectory()&&!root.mkdirs())throw new IOException("Cannot create storage");
-        File dst=archive(c),part=new File(root,"lineage20.vrom.part");
-        if(dst.isFile()&&dst.length()==BYTES&&SHA.equals(hash(dst)))return;
-        if(root.getUsableSpace()<BYTES+100000000L)throw new IOException("Not enough storage for ROM");
-        HttpURLConnection conn=null;
-        try{
-            URL u=new URL(URL);
-            for(int hop=0;hop<8;hop++){
-                if(!"https".equals(u.getProtocol()))throw new IOException("Insecure redirect");
-                conn=(HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(60000);
-                int status=conn.getResponseCode();
-                if(status>=300&&status<400){String next=conn.getHeaderField("Location");conn.disconnect();conn=null;if(next==null)throw new IOException("No redirect URL");u=new URL(u,next);continue;}
-                if(status!=200)throw new IOException("HTTP "+status);
-                long total=conn.getContentLengthLong();if(total>0&&total!=BYTES)throw new IOException("Unexpected ROM size");
-                MessageDigest md=MessageDigest.getInstance("SHA-256");long done=0,last=0;
-                try(InputStream in=new BufferedInputStream(conn.getInputStream());OutputStream out=new BufferedOutputStream(new FileOutputStream(part))){
-                    byte[] b=new byte[1<<20];int n;while((n=in.read(b))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");done+=n;if(done>BYTES)throw new IOException("Oversized ROM");md.update(b,0,n);out.write(b,0,n);if(done-last>=4L*1024*1024){cb.update("Downloading Android 13",done,BYTES);last=done;}}
-                }
-                if(done!=BYTES||!SHA.equals(hex(md.digest())))throw new IOException("ROM integrity check failed");
-                Files.move(part.toPath(),dst.toPath(),StandardCopyOption.REPLACE_EXISTING);cb.update("ROM verified",done,BYTES);return;
-            }
-            throw new IOException("Too many redirects");
-        }finally{if(conn!=null)conn.disconnect();part.delete();}
+        File dst=archive(c);
+        io.twoyi.utils.ParallelRomDownloader.download(URL,dst,SHA,BYTES,BYTES,(done,total,connections)->
+            cb.update(connections>1?"Downloading Android 13 • "+connections+" connections":connections==1?"Downloading Android 13 • single connection":"ROM verified",done,total));
     }
     static synchronized void prepare(Context c,Progress cb)throws Exception{
         if(ready(c))return;
