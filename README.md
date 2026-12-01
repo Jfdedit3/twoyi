@@ -109,3 +109,7 @@ twsxtd@gmail.com
 ## Android 16 host preview (0.6.0)
 
 Compile API 36; retain legacy target 27 for executable rootfs and NDK r28c for the newly compiled Rust library. The launcher selects Android 8.1–16 profiles. CI restores only the official 8.1 ROM; later versions require trusted, separately ported Twoyi ARM64 rootfs archives and are unverified. Standard AOSP images are incompatible. FPS is requested rather than measured; the host EGL test is not guest GPU validation. The original loader and renderer remain prebuilt, so Android 16 runtime and 16 KB page support are not guaranteed. Stop the guest before switching profiles. No device test has been completed.
+
+## 0.6.1 lightweight installation
+
+The APK no longer embeds the approximately 200 MiB ROM. The launcher downloads the original official release and extracts its rootfs, verifies it against the SHA-256 embedded during CI, and stores the archive locally. The smaller APK is checked for ZIP integrity, signature, manifest and native payload before release. This addresses distribution failures, but device installation and guest boot still require testing.

@@ -30,18 +30,28 @@ public class RomPickerActivity extends Activity {
             public void onItemSelected(AdapterView<?> a,View v,int pos,long id){getSharedPreferences("runtime",MODE_PRIVATE).edit().putInt("fps",values[pos]).apply();}
         });
         button("Start selected Android",()->{int sdk=SDKS[versions.getSelectedItemPosition()];
-            if(!RomCatalog.available(this,sdk)){message("ROM unavailable. Import a trusted Twoyi-compatible ARM64 rootfs. A stock AOSP image will not work.");return;}
+            if(!RomCatalog.available(this,sdk)){
+                if(sdk==27){downloadOfficial();return;}
+                message("ROM unavailable. Import a trusted Twoyi-compatible ARM64 rootfs. A stock AOSP image will not work.");return;}
             task("Preparing Android",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
         });
+        button("Download official Android 8.1",this::downloadOfficial);
         button("Import compatible ROM (.7z)",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
         button("Diagnostics / settings",()->startActivity(new Intent(this,SettingsActivity.class)));
         button("Test host GPU",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
-        TextView hint=new TextView(this);hint.setText("Android 8.1: original ROM. Other versions: experimental imports only. Profiles keep their own data. Shut down the guest before switching. FPS is a requested limit, not measured performance.");layout.addView(hint);
+        TextView hint=new TextView(this);hint.setText("Android 8.1: original ROM downloaded separately (about 210 MB). Other versions: experimental imports only. Profiles keep their own data. Shut down the guest before switching. FPS is a requested limit, not measured performance.");layout.addView(hint);
         if(state!=null)versions.setSelection(state.getInt("selection",0));
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(versions!=null)b.putInt("selection",versions.getSelectedItemPosition());}
+    private void downloadOfficial(){
+        if(RomCatalog.available(this,27)){message("Android 8.1 is already available.");return;}
+        new AlertDialog.Builder(this).setTitle("Download Android 8.1").setMessage("Download about 210 MB over HTTPS, verify the original ROM checksum and store it locally. Wi-Fi recommended.")
+          .setPositiveButton("Download",(d,w)->task("Downloading official Android 8.1",()->RomCatalog.downloadFactory(this,(bytes,total)->runOnUiThread(()->{
+              if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android 8.1: "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
+          })),()->message("Android 8.1 downloaded and verified. Select it and press Start."))).setNegativeButton("Cancel",null).show();
+    }
     private void refresh(){int selected=versions.getSelectedItemPosition(),active=RomCatalog.activeSdk(this);String[] labels=new String[SDKS.length];
-        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":" • ROM required");
+        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":" • ROM required");
         versions.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
         if(selected>=0)versions.setSelection(selected);else for(int i=0;i<SDKS.length;i++)if(SDKS[i]==active)versions.setSelection(i);
         status.setText("Host Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MODEL);

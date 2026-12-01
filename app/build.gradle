@@ -24,8 +24,8 @@ android {
         minSdkVersion 27
         //noinspection ExpiredTargetSdkVersion
         targetSdkVersion 27
-        versionCode 10355
-        versionName "0.6.0-preview"
+        versionCode 10356
+        versionName "0.6.1-preview"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

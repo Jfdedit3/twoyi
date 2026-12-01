@@ -36,6 +36,57 @@ public final class RomCatalog {
         @Override public FileVisitResult visitFile(Path p,BasicFileAttributes a)throws IOException{Files.delete(p);return FileVisitResult.CONTINUE;}
         @Override public FileVisitResult postVisitDirectory(Path p,IOException e)throws IOException{if(e!=null)throw e;Files.delete(p);return FileVisitResult.CONTINUE;}
     });}
+    public interface Progress { void update(long bytes,long total); }
+    private static String hash(File file)throws IOException{
+        try{
+            java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new BufferedInputStream(new FileInputStream(file))){
+                byte[] b=new byte[1024*1024];int n;while((n=in.read(b))!=-1)md.update(b,0,n);
+            }
+            StringBuilder hex=new StringBuilder();for(byte v:md.digest())hex.append(String.format(java.util.Locale.US,"%02x",v&255));return hex.toString();
+        }catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}
+    }
+    public static synchronized void downloadFactory(Context c,Progress progress)throws IOException{
+        File apk=File.createTempFile("factory-apk-",".apk",c.getCacheDir());
+        File tmp=null;
+        java.net.HttpURLConnection connection=null;
+        try{
+            tmp=File.createTempFile("factory-rom-",".7z",c.getFilesDir());
+            String expected;
+            try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getAssets().open("factory-rom.sha256"),java.nio.charset.StandardCharsets.US_ASCII))){
+                expected=r.readLine();
+            }
+            if(expected==null||!expected.matches("[0-9a-f]{64}"))throw new IOException("Missing official ROM checksum");
+            java.net.URL url=new java.net.URL("https://github.com/twoyi/twoyi/releases/download/0.5.4/twoyi_0.5.4-03211927-release.apk");
+            for(int hop=0;hop<8;hop++){
+                if(!"https".equals(url.getProtocol()))throw new IOException("Insecure download redirect");
+                connection=(java.net.HttpURLConnection)url.openConnection();
+                connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(20000);connection.setReadTimeout(60000);
+                int code=connection.getResponseCode();
+                if(code>=300&&code<400){String next=connection.getHeaderField("Location");connection.disconnect();connection=null;if(next==null)throw new IOException("Missing redirect");url=new java.net.URL(url,next);continue;}
+                if(code!=200)throw new IOException("Download HTTP "+code);
+                long total=connection.getContentLengthLong(),done=0,last=0;
+                if(total>300000000L)throw new IOException("Unexpected ROM download size");
+                try(InputStream in=new BufferedInputStream(connection.getInputStream());OutputStream out=new BufferedOutputStream(new FileOutputStream(apk))){
+                    byte[] b=new byte[1024*1024];int n;
+                    while((n=in.read(b))!=-1){done+=n;if(done>300000000L)throw new IOException("Download too large");out.write(b,0,n);if(done-last>=1024*1024){progress.update(done,total);last=done;}}
+                }
+                if(total>0&&done!=total)throw new IOException("Incomplete download");
+                progress.update(done,total);
+                try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(apk)){
+                    java.util.zip.ZipEntry entry=z.getEntry("assets/rootfs.7z");
+                    if(entry==null||entry.getSize()<1000000||entry.getSize()>300000000L)throw new IOException("Original ROM missing");
+                    copy(z.getInputStream(entry),tmp);
+                }
+                if(!expected.equals(hash(tmp)))throw new IOException("ROM SHA-256 mismatch; download rejected");
+                inspect(tmp);
+                Files.move(tmp.toPath(),archive(c,27).toPath(),StandardCopyOption.REPLACE_EXISTING);
+                Log.i("TwoyiROM","Official Android 8.1 downloaded and verified");
+                return;
+            }
+            throw new IOException("Too many redirects");
+        }finally{if(connection!=null)connection.disconnect();apk.delete();if(tmp!=null)tmp.delete();}
+    }
     public static synchronized void importRom(Context c,Uri uri,int sdk)throws IOException{if(sdk<27||sdk>36)throw new IOException("Invalid API");File temp=File.createTempFile("rom-import-",".7z",c.getFilesDir());
         try{copy(c.getContentResolver().openInputStream(uri),temp);inspect(temp);Files.move(temp.toPath(),archive(c,sdk).toPath(),StandardCopyOption.REPLACE_EXISTING);}finally{temp.delete();}
     }
@@ -46,7 +97,10 @@ public final class RomCatalog {
         if(!new File(target,"init").isFile()){
             File input=archive(c,api),bundle=null,stage=null;
             try{
-                if(!input.isFile()&&api==27){bundle=File.createTempFile("factory-",".7z",c.getCacheDir());copy(c.getAssets().open("rootfs.7z"),bundle);input=bundle;}
+                if(!input.isFile()&&api==27){
+                    if(bundled(c)){bundle=File.createTempFile("factory-",".7z",c.getCacheDir());copy(c.getAssets().open("rootfs.7z"),bundle);input=bundle;}
+                    else throw new IOException("Download the official Android 8.1 ROM first");
+                }
                 if(!input.isFile())throw new IOException("ROM not imported");
                 stage=Files.createTempDirectory(c.getDataDir().toPath(),"rom-stage-").toFile();inspect(input);
                 int rc=P7ZipApi.executeCommand("7z x -mmt=4 -aoa '"+input.getAbsolutePath()+"' '-o"+stage.getAbsolutePath()+"'");
