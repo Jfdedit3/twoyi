@@ -107,78 +107,8 @@ jobs:
           TOOLS="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")"
           test -x "$TOOLS/apksigner"
           "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 27 "$APK" | tee /tmp/twoyi-signature.txt
-          grep -Eq '^Number of signers: 1[[:space:]]*
-          "$TOOLS/zipalign" -c 4 "$APK"
-          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/twoyi-badging.txt
-          grep -q "package: name='io.twoyi'" /tmp/twoyi-badging.txt
-          grep -q "targetSdkVersion:'27'" /tmp/twoyi-badging.txt
-          grep -q "arm64-v8a" /tmp/twoyi-badging.txt
-          python3 - "$APK" <<'PY'
-          import sys,zipfile
-          with zipfile.ZipFile(sys.argv[1]) as z:
-              for name in ['AndroidManifest.xml','classes.dex','assets/factory-rom.sha256','lib/arm64-v8a/libtwoyi.so','lib/arm64-v8a/libloader.so','lib/arm64-v8a/libOpenglRender.so','lib/arm64-v8a/libvine_runtime.so','lib/arm64-v8a/libvine_helper.so','lib/arm64-v8a/libtawcroot.so','lib/arm64-v8a/libbinderd.so']:
-                  assert z.getinfo(name).file_size > 0, name
-          PY
-      - name: Publish direct APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
-          test -s "$APK"
-          mkdir -p release
-          cp "$APK" release/twoyi-arm64-preview.apk
-          (cd release && sha256sum twoyi-arm64-preview.apk > twoyi-arm64-preview.apk.sha256)
-          TAG="preview-${GITHUB_RUN_ID}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --clobber
-          else
-            gh release create "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Android 8.1 Twoyi and experimental Android 13 Wayondroid engine; direct ROM downloads with SHA-256. Wayondroid GPL-3.0 source: https://github.com/yoro1836/wayondroid/tree/a45f80b1aaa463d199c9056bb8dda7c01be5ece7. Runtime compatibility is unverified." --prerelease
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: twoyi-arm64-preview
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - name: Remove temporary signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/twoyi-signing.p12"
- /tmp/twoyi-signature.txt
-          grep -Eiq '^(Signer #[0-9]+|V[0-9]+([.][0-9]+)? Signer):? certificate SHA-256 digest: 1eabda9c45ba6b97dcd6e8a52d9ec8e2aa48328ff9c71249be823f04352e0fd6[[:space:]]*
-          "$TOOLS/zipalign" -c 4 "$APK"
-          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/twoyi-badging.txt
-          grep -q "package: name='io.twoyi'" /tmp/twoyi-badging.txt
-          grep -q "targetSdkVersion:'27'" /tmp/twoyi-badging.txt
-          grep -q "arm64-v8a" /tmp/twoyi-badging.txt
-          python3 - "$APK" <<'PY'
-          import sys,zipfile
-          with zipfile.ZipFile(sys.argv[1]) as z:
-              for name in ['AndroidManifest.xml','classes.dex','assets/factory-rom.sha256','lib/arm64-v8a/libtwoyi.so','lib/arm64-v8a/libloader.so','lib/arm64-v8a/libOpenglRender.so','lib/arm64-v8a/libvine_runtime.so','lib/arm64-v8a/libvine_helper.so','lib/arm64-v8a/libtawcroot.so','lib/arm64-v8a/libbinderd.so']:
-                  assert z.getinfo(name).file_size > 0, name
-          PY
-      - name: Publish direct APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
-          test -s "$APK"
-          mkdir -p release
-          cp "$APK" release/twoyi-arm64-preview.apk
-          (cd release && sha256sum twoyi-arm64-preview.apk > twoyi-arm64-preview.apk.sha256)
-          TAG="preview-${GITHUB_RUN_ID}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --clobber
-          else
-            gh release create "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Android 8.1 Twoyi and experimental Android 13 Wayondroid engine; direct ROM downloads with SHA-256. Wayondroid GPL-3.0 source: https://github.com/yoro1836/wayondroid/tree/a45f80b1aaa463d199c9056bb8dda7c01be5ece7. Runtime compatibility is unverified." --prerelease
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: twoyi-arm64-preview
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - name: Remove temporary signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/twoyi-signing.p12"
- /tmp/twoyi-signature.txt
+          grep -Eq '^Number of signers: 1[[:space:]]*$' /tmp/twoyi-signature.txt
+          grep -Eiq '^(Signer #[0-9]+|V[0-9]+([.][0-9]+)? Signer):? certificate SHA-256 digest: 1eabda9c45ba6b97dcd6e8a52d9ec8e2aa48328ff9c71249be823f04352e0fd6[[:space:]]*$' /tmp/twoyi-signature.txt
           "$TOOLS/zipalign" -c 4 "$APK"
           "$TOOLS/aapt" dump badging "$APK" | tee /tmp/twoyi-badging.txt
           grep -q "package: name='io.twoyi'" /tmp/twoyi-badging.txt
