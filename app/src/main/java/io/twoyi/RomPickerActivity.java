@@ -33,12 +33,11 @@ public class RomPickerActivity extends Activity {
             if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class).putExtra("autoStart",true));return;}
             if(!RomCatalog.available(this,sdk)){
                 if(sdk==27){downloadOfficial();return;}
-        if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class));return;}
                 downloadSelected(sdk);return;}
             task("Preparing Android",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
         });
         button("Download selected Android ROM",()->downloadSelected(SDKS[versions.getSelectedItemPosition()]));
-        button("Import compatible ROM (.7z)",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
+        button("Import compatible ROM (.7z)",()->{if(SDKS[versions.getSelectedItemPosition()]==33){message("Android 13 uses its own .vrom engine. Use Download selected Android ROM.");return;} Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
         button("Android 13 • LineageOS 20",()->startActivity(new Intent(this,ModernAndroidActivity.class)));
         button("Diagnostics / settings",()->startActivity(new Intent(this,SettingsActivity.class)));
         button("Test host GPU",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
@@ -55,6 +54,7 @@ public class RomPickerActivity extends Activity {
     }
     private void downloadSelected(int sdk){
         if(sdk==27){downloadOfficial();return;}
+        if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class));return;}
         if(RomCatalog.available(this,sdk)){message("This Android ROM is already available.");return;}
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(20*getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);
@@ -76,7 +76,7 @@ public class RomPickerActivity extends Activity {
         dialog.show();
     }
     private void refresh(){int selected=versions.getSelectedItemPosition(),active=RomCatalog.activeSdk(this);String[] labels=new String[SDKS.length];
-        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":SDKS[i]==33?(ModernAndroidActivity.hasRom(this)?" • Wayondroid ROM ready":" • Wayondroid ROM download"):" • compatible ROM required");
+        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==33?(ModernAndroidActivity.hasRom(this)?" • Wayondroid ROM ready":" • Wayondroid ROM download"):SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":" • compatible ROM required");
         versions.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
         if(selected>=0)versions.setSelection(selected);else for(int i=0;i<SDKS.length;i++)if(SDKS[i]==active)versions.setSelection(i);
         status.setText("Host Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MODEL);

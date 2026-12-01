@@ -15,7 +15,7 @@ public final class ModernAndroidActivity extends Activity {
     private final ExecutorService input=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private volatile ModernHelper helper;
-    private volatile boolean busy,running,closing;
+    private volatile boolean busy,running,closing,starting;
     private long display;
     private SurfaceView screen;
     private TextView status;
@@ -49,9 +49,9 @@ public final class ModernAndroidActivity extends Activity {
         refresh();ui.postDelayed(poll,500);
         if(getIntent().getBooleanExtra("autoStart",false))confirm(true);
     }
-    private void refresh(){download.setEnabled(!busy&&!running&&!hasRom(this));start.setEnabled(!busy&&!running);stop.setEnabled(busy||running||helper!=null);gpu.setEnabled(!busy&&!running);}
+    private void refresh(){download.setEnabled(!busy&&!running&&!starting&&!hasRom(this));start.setEnabled(!busy&&!running&&!starting&&helper==null);stop.setEnabled(busy||running||starting||helper!=null);gpu.setEnabled(!busy&&!running&&!starting&&helper==null);}
     private void confirm(boolean boot){
-        if(busy||running)return;
+        if(busy||running||starting||helper!=null)return;
         if(hasRom(this)){if(boot)begin(true);return;}
         new AlertDialog.Builder(this).setTitle("Download Android 13 ROM").setMessage("Download the preconfigured Wayondroid LineageOS 20 .vrom directly (1.16 GB), then verify SHA-256. Several GB of free storage needed. No browser or separate APK.").setPositiveButton("Download",(d,w)->begin(boot)).setNegativeButton("Cancel",null).show();
     }
@@ -66,14 +66,14 @@ public final class ModernAndroidActivity extends Activity {
             if(!executable.isFile())throw new IOException("Wayondroid engine missing");
             ModernHelper h=new ModernHelper(executable,ModernRom.base(this),new File(getCacheDir(),"modern-engine.log"),(event,args)->{
                 if(event.equals("state")&&args.length>=2&&ID.equals(args[0])){
-                    if(args[1].equals("running")){running=true;update("Android 13 running",1,1);}
-                    else if(args[1].equals("error")||args[1].equals("stopped")){running=false;update("Guest "+args[1]+(args.length>2?": "+args[2]:""),1,1);ui.post(this::refresh);}
-                }else if(event.equals("helper_exit")){running=false;update("Engine stopped; export logs for details",1,1);ui.post(this::refresh);}
+                    if(args[1].equals("running")){starting=false;running=true;update("Android 13 running",1,1);ui.post(this::refresh);}
+                    else if(args[1].equals("error")||args[1].equals("stopped")){starting=false;running=false;update("Guest "+args[1]+(args.length>2?": "+args[2]:""),1,1);ui.post(this::refresh);}
+                }else if(event.equals("helper_exit")){starting=false;running=false;update("Engine stopped; export logs for details",1,1);ui.post(this::refresh);}
             });
-            helper=h;h.awaitReady();
+            helper=h;starting=true;h.awaitReady();
             h.request(180,"start",ID,ModernRom.guest(this).getAbsolutePath(),"ram_mb=3072","width="+width,"height="+height,"dpi=240","refresh="+fps,"boot_timeout=300","graphics="+(useGpu?"gfxstream":"cpu"));
-            running=true;update("Guest starting · first boot can take several minutes",0,0);
-        }catch(Exception e){android.util.Log.e("TwoyiModern","Android 13",e);try(FileWriter w=new FileWriter(new File(getCacheDir(),"modern-engine.log"),true)){w.write("\n"+e+"\n");}catch(IOException ignored){}update("Failed: "+e.getMessage(),1,1);ModernHelper h=helper;if(h!=null){h.close();helper=null;}running=false;}
+            if(!running)update("Guest starting · first boot can take several minutes",0,0);
+        }catch(Exception e){android.util.Log.e("TwoyiModern","Android 13",e);try(FileWriter w=new FileWriter(new File(getCacheDir(),"modern-engine.log"),true)){w.write("\n"+e+"\n");}catch(IOException ignored){}update("Failed: "+e.getMessage(),1,1);ModernHelper h=helper;if(h!=null){h.close();helper=null;}starting=false;running=false;}
         finally{busy=false;ui.post(this::refresh);}});
     }
     private final Runnable poll=new Runnable(){public void run(){if(closing)return;attach();ui.postDelayed(this,500);}};
@@ -86,12 +86,12 @@ public final class ModernAndroidActivity extends Activity {
     private void stopEngine(){
         if(job!=null&&busy)job.cancel(true);
         closeDisplay();busy=true;refresh();
-        work.submit(()->{ModernHelper h=helper;if(h!=null){try{h.request(30,"stop",ID);h.request(8,"quit");}catch(Exception ignored){}finally{h.close();helper=null;}}running=false;busy=false;update("Stopped",1,1);ui.post(this::refresh);});
+        work.submit(()->{ModernHelper h=helper;if(h!=null){try{h.request(30,"stop",ID);h.request(8,"quit");}catch(Exception ignored){}finally{h.close();helper=null;}}starting=false;running=false;busy=false;update("Stopped",1,1);ui.post(this::refresh);});
     }
     private void exportLog(){File file=new File(getCacheDir(),"modern-engine.log");if(!file.isFile()){Toast.makeText(this,"No engine log yet",Toast.LENGTH_SHORT).show();return;}try{
         android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(this,"io.twoyi.fileprovider",file);
         Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share engine log"));
     }catch(Exception e){Toast.makeText(this,e.toString(),Toast.LENGTH_LONG).show();}}
-    @Override public void onBackPressed(){if(running||busy||helper!=null)new AlertDialog.Builder(this).setMessage("Stop Android 13 before leaving?").setPositiveButton("Stop",(d,w)->{stopEngine();finish();}).setNegativeButton("Cancel",null).show();else finish();}
+    @Override public void onBackPressed(){if(running||starting||busy||helper!=null)new AlertDialog.Builder(this).setMessage("Stop Android 13 before leaving?").setPositiveButton("Stop",(d,w)->{stopEngine();finish();}).setNegativeButton("Cancel",null).show();else finish();}
     @Override protected void onDestroy(){closing=true;ui.removeCallbacks(poll);closeDisplay();if(job!=null)job.cancel(true);ModernHelper h=helper;if(h!=null){h.send("stop",ID);h.send("quit");h.close();helper=null;}work.shutdownNow();input.shutdownNow();super.onDestroy();}
 }
