@@ -77,7 +77,24 @@ jobs:
           curl --fail --location --retry 4 -o /tmp/wayondroid.apk 'https://github.com/yoro1836/wayondroid/releases/download/dev/wayondroid-debug.apk'
           echo '785ad82a1b135e7b85419c17b5098337a1f339847d8a837749d03474bda7207e  /tmp/wayondroid.apk' | sha256sum -c -
           python3 scripts/fetch-modern-engine.py /tmp/wayondroid.apk
+      - name: Configure permanent APK signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Set KEYSTORE_BASE64 and KEYSTORE_PASSWORD in repository Actions secrets, then rerun the workflow."
+            exit 1
+          fi
+          umask 077
+          KEY_PATH="$RUNNER_TEMP/twoyi-signing.p12"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEY_PATH"
+          keytool -list -keystore "$KEY_PATH" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD -alias twoyi
+          printf 'TWOYI_KEYSTORE_PATH=%s\n' "$KEY_PATH" >> "$GITHUB_ENV"
       - name: Build ARM64 APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
@@ -89,7 +106,8 @@ jobs:
           test "$(stat -c%s "$APK")" -lt 100000000
           TOOLS="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")"
           test -x "$TOOLS/apksigner"
-          "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 27 "$APK"
+          "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 27 "$APK" | tee /tmp/twoyi-signature.txt
+          grep -qi 'Signer #1 certificate SHA-256 digest: 1eabda9c45ba6b97dcd6e8a52d9ec8e2aa48328ff9c71249be823f04352e0fd6' /tmp/twoyi-signature.txt
           "$TOOLS/zipalign" -c 4 "$APK"
           "$TOOLS/aapt" dump badging "$APK" | tee /tmp/twoyi-badging.txt
           grep -q "package: name='io.twoyi'" /tmp/twoyi-badging.txt
@@ -121,3 +139,6 @@ jobs:
           name: twoyi-arm64-preview
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/twoyi-signing.p12"

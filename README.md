@@ -129,3 +129,7 @@ All built-in and custom ROM downloads use a shared downloader with up to 28 conc
 ## 0.7.2 — emulator dashboard and boot console
 
 A dark native dashboard replaces the debug-style launcher. Android 13 has an overlay with elapsed time, live native log tails, actual display-frame detection before hiding the boot screen, immersive guest view with navigation and menu, plus a diagnostic export. This does not establish that the guest boots on every device. GPU remains opt-in.
+
+## Permanent APK signing
+
+For CI, configure repository Settings > Secrets and variables > Actions with `KEYSTORE_BASE64` (Base64 PKCS12 private keystore) and `KEYSTORE_PASSWORD` (its password). The fixed key alias is `twoyi`; the key and store passwords are identical. CI uses the permanent key even for the debug APK and checks its certificate fingerprint before publication. Keep the key and password outside Git and back them up securely. The workflow fails before APK publication if secrets are absent or the signer does not match the pinned certificate. Previously published APKs signed with other debug certificates may require a one-time uninstall, which deletes app-private ROMs and data; back up first. Future updates signed with the same permanent key and non-decreasing version code can install in place, subject to normal Android installation checks.

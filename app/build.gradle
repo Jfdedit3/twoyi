@@ -36,8 +36,31 @@ android {
         // Legacy target is needed by the original executable rootfs.
     }
 
+    def permanentKeyPath = System.getenv('TWOYI_KEYSTORE_PATH')
+    def permanentKeyPassword = System.getenv('KEYSTORE_PASSWORD')
+    if (permanentKeyPath && !permanentKeyPassword) {
+        throw new GradleException('Missing KEYSTORE_PASSWORD for Twoyi signing')
+    }
+    signingConfigs {
+        if (permanentKeyPath) {
+            permanent {
+                storeFile file(permanentKeyPath)
+                storeType 'PKCS12'
+                storePassword permanentKeyPassword
+                keyAlias 'twoyi'
+                keyPassword permanentKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (permanentKeyPath) signingConfig signingConfigs.permanent
+        }
         release {
+            if (permanentKeyPath) signingConfig signingConfigs.permanent
             minifyEnabled false
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
