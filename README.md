@@ -83,7 +83,7 @@ Please refer to [cargo-xdk](https://github.com/tiann/cargo-xdk).
 
 You can check if it is installed by running `./gradlew cargoBuild`. If it succeeded, you will see libtwoyi.so in `app/src/main/jniLibs/arm64-v8a`.
 
-PS. Please use ndk v22 or lower, otherwise it may fail.
+The upstream build historically used NDK 22. This fork uses NDK r28c with Rust 1.85.1 to resolve the missing libunwind linker dependency.
 
 #### Integrating rootfs
 
@@ -108,4 +108,4 @@ twsxtd@gmail.com
 
 ## Android 16 host preview (0.6.0)
 
-Compile API 36; retain legacy target 27 for executable rootfs and NDK 22 for existing native binaries. The launcher selects Android 8.1–16 profiles. CI restores only the official 8.1 ROM; later versions require trusted, separately ported Twoyi ARM64 rootfs archives and are unverified. Standard AOSP images are incompatible. FPS is requested rather than measured; the host EGL test is not guest GPU validation. The original loader and renderer remain prebuilt, so Android 16 runtime and 16 KB page support are not guaranteed. Stop the guest before switching profiles. No device test has been completed.
+Compile API 36; retain legacy target 27 for executable rootfs and NDK r28c for the newly compiled Rust library. The launcher selects Android 8.1–16 profiles. CI restores only the official 8.1 ROM; later versions require trusted, separately ported Twoyi ARM64 rootfs archives and are unverified. Standard AOSP images are incompatible. FPS is requested rather than measured; the host EGL test is not guest GPU validation. The original loader and renderer remain prebuilt, so Android 16 runtime and 16 KB page support are not guaranteed. Stop the guest before switching profiles. No device test has been completed.
