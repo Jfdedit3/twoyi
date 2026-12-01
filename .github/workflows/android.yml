@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: twoyi-main-build
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -14,7 +17,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: dtolnay/rust-toolchain@1.85.1
         with:
           targets: aarch64-linux-android
@@ -29,7 +31,9 @@ jobs:
           key: twoyi-rust-1.85.1-${{ hashFiles('app/rs/Cargo.lock') }}
       - name: Install Android SDK and original compatible NDK
         run: |
-          sdkmanager "platforms;android-36" "ndk;22.1.7171670"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" "platforms;android-36" "ndk;22.1.7171670"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/22.1.7171670" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/22.1.7171670" >> "$GITHUB_ENV"
           command -v cargo-xdk || cargo install cargo-xdk --version 2.12.6 --locked
