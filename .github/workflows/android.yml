@@ -7,7 +7,7 @@ concurrency:
   group: twoyi-main-build
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -55,6 +55,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
+      - name: Publish direct APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -s "$APK"
+          mkdir -p release
+          cp "$APK" release/twoyi-arm64-preview.apk
+          TAG="preview-${GITHUB_RUN_ID}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/twoyi-arm64-preview.apk --clobber
+          else
+            gh release create "$TAG" release/twoyi-arm64-preview.apk --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Android 8.1 ROM included. Runtime compatibility is unverified." --prerelease
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: twoyi-arm64-preview
