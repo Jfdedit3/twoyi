@@ -17,6 +17,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test 28-connection ROM downloader
+        run: |
+          mkdir -p /tmp/twoyi-downloader-test
+          javac --add-modules jdk.httpserver -d /tmp/twoyi-downloader-test app/src/main/java/io/twoyi/utils/ParallelRomDownloader.java tests/ParallelRomDownloaderTest.java
+          java --add-modules jdk.httpserver -cp /tmp/twoyi-downloader-test io.twoyi.utils.ParallelRomDownloaderTest
       - uses: dtolnay/rust-toolchain@1.85.1
         with:
           targets: aarch64-linux-android
