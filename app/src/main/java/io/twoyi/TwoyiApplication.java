@@ -50,11 +50,7 @@ public class TwoyiApplication extends Application {
     public void onCreate() {
         super.onCreate();
 
-        AppCenter.start(this, "6223c2b1-30ab-4293-8456-ac575420774e",
-                Analytics.class, Crashes.class);
-        if (BuildConfig.DEBUG) {
-            AppCenter.setEnabled(false);
-        }
+        // Remote telemetry disabled; diagnostic export remains local.
     }
 
     static int statusBarHeight = -1;

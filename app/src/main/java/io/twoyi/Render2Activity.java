@@ -77,7 +77,9 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             float xdpi = displayMetrics.xdpi;
             float ydpi = displayMetrics.ydpi;
 
-            Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) getBestFps());
+            float fps = getBestFps();
+            if (android.os.Build.VERSION.SDK_INT >= 30) try { surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { Log.w(TAG, "Frame rate", e); }
+            Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) fps);
 
             Log.i(TAG, "surfaceCreated");
         }
@@ -98,22 +100,13 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
         boolean started = TwoyiStatusManager.getInstance().isStarted();
         Log.i(TAG, "onCreate: " + savedInstanceState + " isStarted: " + started);
 
-        if (started) {
-            // we have been started, but WTF we are onCreate again? just reboot ourself.
-            finish();
-            RomManager.reboot(this);
-            return;
-        }
-
-        // reset state
-        TwoyiStatusManager.getInstance().reset();
+        if (!started) TwoyiStatusManager.getInstance().reset();
 
         NavUtils.hideNavigation(getWindow());
-
-        super.onCreate(savedInstanceState);
 
         setContentView(R.layout.ac_render);
         mRootView = findViewById(R.id.root);
@@ -129,7 +122,11 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
         mLoadingLayout.setVisibility(View.VISIBLE);
         mLoadingView.startAnimation();
 
-        UITips.checkForAndroid12(this, this::bootSystem);
+        if (started) {
+            mRootView.addView(mSurfaceView, 0);
+            mLoadingView.stopAnimation();
+            mLoadingLayout.setVisibility(View.GONE);
+        } else UITips.checkForAndroid12(this, this::bootSystem);
 
         mSurfaceView.setOnTouchListener(this);
 
@@ -206,7 +203,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
             if (true) {
                 boolean success = false;
                 try {
-                    success = TwoyiStatusManager.getInstance().waitBoot(15, TimeUnit.SECONDS);
+                    success = TwoyiStatusManager.getInstance().waitBoot(120, TimeUnit.SECONDS);
                 } catch (Throwable ignored) {
                 }
 
@@ -215,11 +212,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
 
                     runOnUiThread(() -> Toast.makeText(getApplicationContext(), R.string.boot_failed, Toast.LENGTH_SHORT).show());
 
-                    // waiting for track
-                    SystemClock.sleep(3000);
-
-                    finish();
-                    System.exit(0);
+                    runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setTitle("Boot failed").setMessage("Export diagnostics, or stop Twoyi and retry with a compatible ROM.").setPositiveButton("Diagnostics", (d,w) -> startActivity(new android.content.Intent(this, io.twoyi.ui.SettingsActivity.class))).setNegativeButton("Stop", (d,w) -> {finishAffinity(); RomManager.shutdown(this);}).show());
                     return;
                 }
             }
@@ -268,15 +261,11 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
         WindowManager windowManager = getWindowManager();
         Display defaultDisplay = windowManager.getDefaultDisplay();
         Display.Mode[] supportedModes = defaultDisplay.getSupportedModes();
-        float fps = 45;
-        for (Display.Mode supportedMode : supportedModes) {
-            float refreshRate = supportedMode.getRefreshRate();
-            if (refreshRate > fps) {
-                // fps = refreshRate;
-            }
-        }
-
-        Log.w(TAG, "current fps: " + fps);
+        int requested = getSharedPreferences("runtime", MODE_PRIVATE).getInt("fps", 60);
+        float max = defaultDisplay.getRefreshRate();
+        for (Display.Mode mode : supportedModes) max = Math.max(max, mode.getRefreshRate());
+        float fps = Math.min(requested, max);
+        Log.i(TAG, "Requested FPS="+requested+", renderer FPS="+fps);
         return fps;
     }
 }

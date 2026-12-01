@@ -69,6 +69,7 @@ public final class RomManager {
         String country = Locale.getDefault().getCountry();
 
         Properties properties = new Properties();
+        try (InputStream old = new FileInputStream(propFile)) { properties.load(old); } catch (IOException ignored) {}
 
         properties.setProperty("persist.sys.language", language);
         properties.setProperty("persist.sys.country", country);
@@ -88,6 +89,13 @@ public final class RomManager {
 
     public static void ensureBootFiles(Context context) {
 
+        prepareRuntimeDirs(context);
+        createLoaderSymlink(context);
+        killOrphanProcess();
+        saveLastKmsg(context);
+    }
+
+    public static void prepareRuntimeDirs(Context context) {
         // <rootdir>/dev/
         File devDir = new File(getRootfsDir(context), "dev");
         ensureDir(new File(devDir, "input"));
@@ -96,11 +104,6 @@ public final class RomManager {
 
         ensureDir(new File(context.getDataDir(), "socket"));
 
-        createLoaderSymlink(context);
-
-        killOrphanProcess();
-
-        saveLastKmsg(context);
     }
 
     private static void createLoaderSymlink(Context context) {
@@ -116,7 +119,7 @@ public final class RomManager {
 
     private static void killOrphanProcess() {
         Shell shell = ShellUtil.newSh();
-        shell.newJob().add("ps -ef | awk '{if($3==1) print $2}' | xargs kill -9").exec();
+        shell.newJob().add("ps -A -o UID,PID,PPID | awk '$1==" + Process.myUid() + " && $3==1 {print $2}' | xargs -r kill -9").exec();
     }
 
     private static void saveLastKmsg(Context context) {

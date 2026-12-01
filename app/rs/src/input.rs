@@ -4,7 +4,6 @@
 
 use libc::*;
 use libc::{c_char, c_int};
-use ndk::event::{MotionAction, MotionEvent};
 use std::mem;
 use std::thread;
 use std::{io::Write};
@@ -95,104 +94,48 @@ pub fn input_event_write(
     let _ = tx.send(ev);
 }
 
-pub fn handle_touch(ev: MotionEvent) {
-    let opt = INPUT_SENDER.lock().unwrap();
-    if let Some(ref fd) = *opt {
-
-        let action = ev.action();
-        let pointer_index = ev.pointer_index();
-        let pointer = ev.pointer_at_index(pointer_index);
-        let pointer_id = pointer.pointer_id();
-        let pressure = pointer.pressure();
-
-        // info!("action: {:#?}, pointer_index: {}", action, pointer_index);
-
-        static G_INPUT_MT: Lazy<Mutex<[i32;MAX_POINTERS]>> = Lazy::new(|| {std::sync::Mutex::new([0i32;MAX_POINTERS])});
-
-        match action {
-            MotionAction::Down | MotionAction::PointerDown => {
-                let x = pointer.x();
-                let y = pointer.y();
-
-                let mut mt = G_INPUT_MT.lock().unwrap();
-                mt[pointer_id as usize] = 1;
-
-                let mut index = 0;
-                while index < MAX_POINTERS {
-                    if mt[index] != 0 {
-                        input_event_write(fd, EV_ABS, ABS_MT_SLOT, pointer_id);
-                        input_event_write(fd, EV_ABS, ABS_MT_TRACKING_ID, pointer_id + 1);
-
-                        if index == 0 {
-                            input_event_write(fd, EV_KEY, BTN_TOUCH, 108);
-                            input_event_write(fd, EV_KEY, BTN_TOOL_FINGER, 108);
-                        }
-
-                        input_event_write(fd, EV_ABS, ABS_MT_POSITION_X, x as i32);
-                        input_event_write(fd, EV_ABS, ABS_MT_POSITION_Y, y as i32);
-
-                        input_event_write(fd, EV_ABS, ABS_MT_PRESSURE, pressure as i32);
-
-                        input_event_write(fd, EV_SYN, SYN_REPORT, SYN_REPORT);
-                    }
-                    index = index + 1;
+pub fn handle_touch(action:i32,index:usize,points:&[(i32,f32,f32,f32)]) {
+    static SLOTS: Lazy<Mutex<[Option<i32>; MAX_POINTERS]>> = Lazy::new(||Mutex::new([None;MAX_POINTERS]));
+    let sender=INPUT_SENDER.lock().unwrap();
+    let tx=match sender.as_ref(){Some(t)=>t,None=>return};
+    let mut slots=SLOTS.lock().unwrap();
+    let position=|slot:usize,p:&(i32,f32,f32,f32)| {
+        input_event_write(tx,EV_ABS,ABS_MT_SLOT,slot as i32);
+        input_event_write(tx,EV_ABS,ABS_MT_POSITION_X,p.1 as i32);
+        input_event_write(tx,EV_ABS,ABS_MT_POSITION_Y,p.2 as i32);
+        input_event_write(tx,EV_ABS,ABS_MT_PRESSURE,(p.3.clamp(0.0,1.0)*80.0) as i32);
+    };
+    match action {
+        0|5=>if let Some(p)=points.get(index) {
+            if let Some(slot)=slots.iter().position(|v|v.is_none()) {
+                slots[slot]=Some(p.0);
+                input_event_write(tx,EV_ABS,ABS_MT_SLOT,slot as i32);
+                input_event_write(tx,EV_ABS,ABS_MT_TRACKING_ID,p.0+1);
+                position(slot,p);
+                input_event_write(tx,EV_KEY,BTN_TOUCH,1);
+                input_event_write(tx,EV_KEY,BTN_TOOL_FINGER,1);
+            }
+        },
+        2=>for (slot,id) in slots.iter().enumerate(){
+            if let Some(p)=points.iter().find(|p|Some(p.0)==*id){position(slot,p);}
+        },
+        1|3|6=>{
+            let id=points.get(index).map(|p|p.0);
+            for (slot,value) in slots.iter_mut().enumerate(){
+                if value.is_some()&&(action==1||action==3||*value==id){
+                    input_event_write(tx,EV_ABS,ABS_MT_SLOT,slot as i32);
+                    input_event_write(tx,EV_ABS,ABS_MT_TRACKING_ID,-1);
+                    *value=None;
                 }
             }
-            MotionAction::Up => {
-                // let x = pointer.x();
-                // let y = pointer.y();
-
-                let mut index = 0;
-                while index != MAX_POINTERS {
-                    let mut mt = G_INPUT_MT.lock().unwrap();
-                    if mt[index] != 0 {
-                        mt[index] = 0;
-                        input_event_write(fd, EV_ABS, ABS_MT_SLOT, index.try_into().unwrap());
-                        input_event_write(fd, EV_ABS, ABS_MT_TRACKING_ID, -1);
-                        input_event_write(fd, EV_SYN, SYN_REPORT, SYN_REPORT);
-                    }
-                    index = index + 1;
-                }
+            if slots.iter().all(|v|v.is_none()){
+                input_event_write(tx,EV_KEY,BTN_TOUCH,0);
+                input_event_write(tx,EV_KEY,BTN_TOOL_FINGER,0);
             }
-            MotionAction::Move => {
-                let mut index = 0;
-
-                while index != MAX_POINTERS {
-                    let mt = G_INPUT_MT.lock().unwrap();
-                    if mt[index] != 0 {
-                        let x = pointer.x();
-                        let y = pointer.y();
-                        let pressure = pointer.pressure();
-
-                        input_event_write(fd, EV_ABS, ABS_MT_SLOT, index.try_into().unwrap());
-                        input_event_write(fd, EV_ABS, ABS_MT_POSITION_X, x as i32);
-                        input_event_write(fd, EV_ABS, ABS_MT_POSITION_Y, y as i32);
-
-                        input_event_write(fd, EV_ABS, ABS_MT_PRESSURE, pressure as i32);
-
-                        input_event_write(fd, EV_SYN, SYN_REPORT, SYN_REPORT);
-                    }
-
-                    index = index + 1;
-                }
-            }
-            MotionAction::Cancel | MotionAction::PointerUp => {
-                // let x = pointer.x();
-                // let y = pointer.y();
-
-                let mut mt = G_INPUT_MT.lock().unwrap();
-                if mt[pointer_id as usize] == 0 {
-                    return;
-                }
-
-                mt[pointer_id as usize] = 0;
-                input_event_write(fd, EV_ABS, ABS_MT_SLOT, pointer_id);
-                input_event_write(fd, EV_ABS, ABS_MT_TRACKING_ID, -1);
-                input_event_write(fd, EV_SYN, SYN_REPORT, SYN_REPORT);
-            }
-            _ => {}
-        }
+        },
+        _=>return,
     }
+    input_event_write(tx,EV_SYN,SYN_REPORT,0);
 }
 
 fn generate_touch_device(width: i32, height: i32) -> device_info {
@@ -260,13 +203,7 @@ fn touch_server(width: i32, height: i32) {
                 let (tx, rx) = channel::<input_event>();
                 *INPUT_SENDER.lock().unwrap() = Some(tx);
 
-                thread::spawn(move || loop {
-                    let ret = rx.recv();
-                    if let Ok(ev) = ret {
-                        let data = unsafe { any_as_u8_slice(&ev) };
-                        let _ = stream.write_all(data);
-                    }
-                });
+                thread::spawn(move || { while let Ok(ev) = rx.recv() { let data = unsafe { any_as_u8_slice(&ev) }; if stream.write_all(data).is_err() { break; } } });
             }
             Err(_) => {
                 info!("touch server error happened!");
@@ -298,6 +235,7 @@ pub fn send_key_code(_keycode: i32) {
         input_event_write(tx, EV_KEY, KEY_BACK, 1);
         input_event_write(tx, EV_SYN, SYN_REPORT, SYN_REPORT);
         input_event_write(tx, EV_KEY, KEY_BACK, 0);
+        input_event_write(tx, EV_SYN, SYN_REPORT, 0);
     }
 }
 
@@ -315,13 +253,7 @@ fn key_server() {
                 let (tx, rx) = channel::<input_event>();
                 *KEY_SENDER.lock().unwrap() = Some(tx);
 
-                thread::spawn(move || loop {
-                    let ret = rx.recv();
-                    if let Ok(ev) = ret {
-                        let data = unsafe { any_as_u8_slice(&ev) };
-                        let _ = stream.write_all(data);
-                    }
-                });
+                thread::spawn(move || { while let Ok(ev) = rx.recv() { let data = unsafe { any_as_u8_slice(&ev) }; if stream.write_all(data).is_err() { break; } } });
             }
             Err(_) => {
                 info!("key server error happened!");

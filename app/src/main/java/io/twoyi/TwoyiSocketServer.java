@@ -119,17 +119,19 @@ public class TwoyiSocketServer {
 
     private void handleSocket0(LocalSocket socket) {
         try {
+            if (socket.getPeerCredentials().getUid() != android.os.Process.myUid()) return;
             InputStream inputStream = socket.getInputStream();
             Thread currentThread = Thread.currentThread();
 
             while (!currentThread.isInterrupted()) {
                 byte[] data = new byte[1024];
                 int read = inputStream.read(data);
+                if (read <= 0) break;
                 handleData(new String(data, 0, read, StandardCharsets.US_ASCII));
             }
 
         } catch (IOException ignored) {
-        }
+        } finally { IOUtils.closeSilently(socket); }
     }
 
     private void handleData(String msg) {

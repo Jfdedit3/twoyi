@@ -135,32 +135,15 @@ public class SettingsActivity extends AppCompatActivity {
                 return true;
             });
 
-            replaceRom.setOnPreferenceClickListener(preference -> {
-
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-
-                // you can only select one rootfs
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
-                intent.setType("*/*"); // apk file
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                try {
-                    startActivityForResult(intent, REQUEST_GET_FILE);
-                } catch (Throwable ignored) {
-                    Toast.makeText(getContext(), "Error", Toast.LENGTH_SHORT).show();
-                }
-                return true;
-            });
+            replaceRom.setOnPreferenceClickListener(preference -> { new android.app.AlertDialog.Builder(getActivity()).setTitle("Android versions").setMessage("Stop Twoyi, then reopen to choose or import a ROM.").setPositiveButton("OK",null).show(); return true; });
 
             factoryReset.setOnPreferenceClickListener(preference -> {
                 UIHelper.getDialogBuilder(getActivity())
                         .setTitle(android.R.string.dialog_alert_title)
                         .setMessage(R.string.factory_reset_confirm_message)
                         .setPositiveButton(R.string.i_confirm_it, (dialog, which) -> {
-                            AppKV.setBooleanConfig(getActivity(), AppKV.SHOULD_USE_THIRD_PARTY_ROM, false);
-                            AppKV.setBooleanConfig(getActivity(), AppKV.FORCE_ROM_BE_RE_INSTALL, true);
+                            Toast.makeText(getActivity(), "Use the ROM manager after shutdown. Profiles are preserved.", Toast.LENGTH_LONG).show();
                             dialog.dismiss();
-
-                            RomManager.reboot(getActivity());
                         })
                         .setNegativeButton(android.R.string.cancel, (dialog, which) -> dialog.dismiss())
                         .show();

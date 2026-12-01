@@ -105,3 +105,7 @@ WIP
 ## Contact Me
 
 twsxtd@gmail.com
+
+## Android 16 host preview (0.6.0)
+
+Compile API 36; retain legacy target 27 for executable rootfs and NDK 22 for existing native binaries. The launcher selects Android 8.1–16 profiles. CI restores only the official 8.1 ROM; later versions require trusted, separately ported Twoyi ARM64 rootfs archives and are unverified. Standard AOSP images are incompatible. FPS is requested rather than measured; the host EGL test is not guest GPU validation. The original loader and renderer remain prebuilt, so Android 16 runtime and 16 KB page support are not guaranteed. Stop the guest before switching profiles. No device test has been completed.

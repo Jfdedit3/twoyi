@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use jni::objects::JValue;
+use jni::objects::{JObject, JValue};
 use jni::sys::{jclass, jfloat, jint, jobject, JNI_ERR, jstring};
 use jni::JNIEnv;
 use jni::{JavaVM, NativeMethod};
@@ -98,12 +98,15 @@ pub fn renderer_init(
         let log_path = "/data/data/io.twoyi/log.txt";
         let outputs = File::create(log_path).unwrap();
         let errors = outputs.try_clone().unwrap();
-        let _ = Command::new("./init")
+        match Command::new("./init")
             .current_dir(working_dir)
             .env("TYLOADER", loader_path)
             .stdout(Stdio::from(outputs))
             .stderr(Stdio::from(errors))
-            .spawn();
+            .spawn() {
+                Ok(mut child) => { info!("Guest init pid={}", child.id()); thread::spawn(move || { match child.wait() { Ok(s) => error!("Guest exited: {}",s), Err(e) => error!("Guest wait: {}",e) } }); },
+                Err(e) => error!("Guest launch failed: {}",e),
+            }
     }
 }
 
@@ -136,18 +139,21 @@ pub fn renderer_remove_window(env: JNIEnv, _clz: jclass, surface: jobject) {
 
 #[no_mangle]
 pub fn handle_touch(env: JNIEnv, _clz: jclass, event: jobject) {
-    // TODO: cache the field id.
-    let ptr = env.get_field(event, "mNativePtr", "J").unwrap();
-
-    if let JValue::Long(p) = ptr {
-        let ev = unsafe {
-            let nonptr =
-            std::ptr::NonNull::new(std::mem::transmute::<i64, *mut ndk_sys::AInputEvent>(p))
-                .unwrap();
-            ndk::event::MotionEvent::from_ptr(nonptr)
-        };
-        input::handle_touch(ev)
+    let event = JObject::from(event);
+    let get = |name| env.call_method(event, name, "()I", &[]).and_then(|v| v.i());
+    let (action, index, count) = match (get("getActionMasked"), get("getActionIndex"), get("getPointerCount")) {
+        (Ok(a), Ok(i), Ok(c)) => (a,i as usize,c), _ => return,
+    };
+    let mut points = Vec::new();
+    for i in 0..count.min(32) {
+        let arg = [JValue::Int(i)];
+        let id = env.call_method(event,"getPointerId","(I)I",&arg).and_then(|v|v.i());
+        let x = env.call_method(event,"getX","(I)F",&arg).and_then(|v|v.f());
+        let y = env.call_method(event,"getY","(I)F",&arg).and_then(|v|v.f());
+        let pressure = env.call_method(event,"getPressure","(I)F",&arg).and_then(|v|v.f());
+        match (id,x,y,pressure) { (Ok(id),Ok(x),Ok(y),Ok(p)) => points.push((id,x,y,p)), _ => return }
     }
+    input::handle_touch(action,index,&points);
 }
 
 pub fn send_key_code(_env: JNIEnv, _clz: jclass, keycode: jint) {
