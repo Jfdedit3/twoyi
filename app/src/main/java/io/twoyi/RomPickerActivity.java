@@ -30,16 +30,19 @@ public class RomPickerActivity extends Activity {
             public void onItemSelected(AdapterView<?> a,View v,int pos,long id){getSharedPreferences("runtime",MODE_PRIVATE).edit().putInt("fps",values[pos]).apply();}
         });
         button("Start selected Android",()->{int sdk=SDKS[versions.getSelectedItemPosition()];
+            if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class).putExtra("autoStart",true));return;}
             if(!RomCatalog.available(this,sdk)){
                 if(sdk==27){downloadOfficial();return;}
+        if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class));return;}
                 downloadSelected(sdk);return;}
             task("Preparing Android",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
         });
         button("Download selected Android ROM",()->downloadSelected(SDKS[versions.getSelectedItemPosition()]));
         button("Import compatible ROM (.7z)",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
+        button("Android 13 • LineageOS 20",()->startActivity(new Intent(this,ModernAndroidActivity.class)));
         button("Diagnostics / settings",()->startActivity(new Intent(this,SettingsActivity.class)));
         button("Test host GPU",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
-        TextView hint=new TextView(this);hint.setText("Android 8.1: direct .7z download. Other versions require a compatible Twoyi ROM URL and SHA-256, or local import. No APK or browser redirects. Profiles keep their own data. Shut down the guest before switching. FPS is a requested limit, not measured performance.");layout.addView(hint);
+        TextView hint=new TextView(this);hint.setText("Android 8.1: direct .7z download. Android 13 uses a separate experimental Wayondroid engine with a direct ROM download. Other versions require a compatible Twoyi ROM URL and SHA-256, or local import. No APK or browser redirects. Profiles keep their own data. Shut down the guest before switching. FPS is a requested limit, not measured performance.");layout.addView(hint);
         if(state!=null)versions.setSelection(state.getInt("selection",0));
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(versions!=null)b.putInt("selection",versions.getSelectedItemPosition());}
@@ -73,7 +76,7 @@ public class RomPickerActivity extends Activity {
         dialog.show();
     }
     private void refresh(){int selected=versions.getSelectedItemPosition(),active=RomCatalog.activeSdk(this);String[] labels=new String[SDKS.length];
-        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":" • compatible ROM required");
+        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":SDKS[i]==33?(ModernAndroidActivity.hasRom(this)?" • Wayondroid ROM ready":" • Wayondroid ROM download"):" • compatible ROM required");
         versions.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
         if(selected>=0)versions.setSelection(selected);else for(int i=0;i<SDKS.length;i++)if(SDKS[i]==active)versions.setSelection(i);
         status.setText("Host Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MODEL);

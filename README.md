@@ -117,3 +117,7 @@ The APK no longer embeds the approximately 200 MiB ROM. The launcher downloads t
 ## 0.6.3 direct ROM downloads
 
 The launcher now downloads actual .7z rootfs files without opening a browser or downloading another APK. The unmodified original Android 8.1 ROM is extracted in CI from the upstream 0.5.4 APK and published separately under the fixed ROM release tag. The app verifies the embedded SHA-256. Other guest versions require a trusted direct HTTPS .7z link and a published SHA-256, or a local compatible archive. No official ready-to-boot ROM links were verified for these versions; the original legacy engine may not support them. The Android version is checked on extraction before switching profiles. APKs, HTML pages and stock Android images are not accepted as ROM downloads.
+
+## 0.7.0 experimental second engine: Android 13
+
+Android 8.1 continues to use the original Twoyi engine. Android 13 uses the rootless Wayondroid engine (tawcroot, binderd, gfxstream) in the same APK, with a preconfigured, SHA-256-pinned 1,157,079,790-byte LineageOS 20 GAPPS `.vrom` from the official Wayondroid GitHub release. The app downloads and unpacks it locally without opening another app. GPU is off by default for untested Xclipse devices; optional gfxstream is experimental. See `third_party/wayondroid/NOTICE.md` for exact engine source and GPL license. Android 10/12 still have no verified compatible runtime/ROM. No physical-device test of this integration has been performed.
