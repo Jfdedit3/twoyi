@@ -125,3 +125,7 @@ Android 8.1 continues to use the original Twoyi engine. Android 13 uses the root
 ## 0.7.1 — parallel ROM downloads
 
 All built-in and custom ROM downloads use a shared downloader with up to 28 concurrent HTTP byte ranges. Completed segment bytes survive transient network failures and are reused on retry; each segment gets five attempts. A server that does not honor ranges falls back to one stream. Full SHA-256 is checked before a ROM is accepted. Parallel assembly temporarily needs approximately twice the compressed ROM size in free space; actual throughput depends on the network and server.
+
+## 0.7.2 — emulator dashboard and boot console
+
+A dark native dashboard replaces the debug-style launcher. Android 13 has an overlay with elapsed time, live native log tails, actual display-frame detection before hiding the boot screen, immersive guest view with navigation and menu, plus a diagnostic export. This does not establish that the guest boots on every device. GPU remains opt-in.

@@ -9,5 +9,6 @@ object VineBridge {
     @JvmStatic fun start(h:Long)=VineRuntime.startRendering(h)
     @JvmStatic fun detach(h:Long)=VineRuntime.detachSurface(h)
     @JvmStatic fun stop(h:Long)=VineRuntime.stopRendering(h)
+    @JvmStatic fun info(h:Long):LongArray=VineRuntime.displayInfo(h)
     @JvmStatic fun close(h:Long)=VineRuntime.closeDisplay(h)
 }

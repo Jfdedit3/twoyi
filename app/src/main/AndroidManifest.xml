@@ -29,8 +29,8 @@
             android:label="@string/app_name"
             android:configChanges="orientation|keyboardHidden">
         </activity>
-        <activity android:name=".ModernAndroidActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:label="Android 13 (experimental)" />
-        <activity android:name=".RomPickerActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+        <activity android:name=".ModernAndroidActivity" android:theme="@android:style/Theme.Material.NoActionBar" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:label="Android 13 (experimental)" />
+        <activity android:name=".RomPickerActivity" android:theme="@android:style/Theme.Material.NoActionBar" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

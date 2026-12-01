@@ -13,15 +13,23 @@ public class RomPickerActivity extends Activity {
     private static final int IMPORT=440;
     private static final int[] SDKS={27,28,29,30,31,32,33,34,35,36};
     private static final String[] NAMES={"8.1","9","10","11","12","12L","13","14","15","16"};
-    private LinearLayout layout; private TextView status; private Spinner versions; private boolean busy;
+    private LinearLayout layout,actions; private TextView status; private Spinner versions; private boolean busy; private TwoyiUi design;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         if(Render2Activity.hasLaunched || TwoyiStatusManager.getInstance().isStarted()){startActivity(new Intent(this,Render2Activity.class));finish();return;}
-        ScrollView scroll=new ScrollView(this);layout=new LinearLayout(this);layout.setOrientation(1);
-        int p=(int)(20*getResources().getDisplayMetrics().density);layout.setPadding(p,p,p,p);scroll.addView(layout);setContentView(scroll);
-        TextView title=new TextView(this);title.setText("Twoyi • Android manager");title.setTextSize(25);layout.addView(title);
-        status=new TextView(this);layout.addView(status);versions=new Spinner(this);layout.addView(versions);refresh();
-        Spinner fps=new Spinner(this);layout.addView(fps);String[] speeds={"30 FPS","45 FPS","60 FPS","90 FPS","120 FPS"};int[] values={30,45,60,90,120};
+        design=new TwoyiUi(this);design.chrome();
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(TwoyiUi.BG);
+        layout=design.column();design.pad(layout,20);scroll.addView(layout);setContentView(scroll);
+        layout.addView(design.text("ESPACE DE VIRTUALISATION",11,TwoyiUi.ACCENT,true));design.gap(layout,8);
+        layout.addView(design.text("Twoyi",34,TwoyiUi.TEXT,true));
+        status=design.text("",13,TwoyiUi.MUTED,false);layout.addView(status);design.gap(layout,22);
+        LinearLayout cards=design.card(layout);cards.addView(design.text("Mes systèmes",20,TwoyiUi.TEXT,true));design.gap(cards,8);
+        addSystem(cards,27,"Android 8.1","Twoyi • 202 Mo",()->selectAndStart(27));
+        addSystem(cards,33,"Android 13","LineageOS 20 • 1,16 Go",()->selectAndStart(33));
+        LinearLayout config=design.card(layout);config.addView(design.text("Gestion des ROM",18,TwoyiUi.TEXT,true));design.gap(config,8);
+        versions=new Spinner(this);versions.setBackground(design.shape(TwoyiUi.BG,12,TwoyiUi.BORDER));design.pad(versions,12);config.addView(versions,new LinearLayout.LayoutParams(-1,design.dp(54)));refresh();
+        design.gap(config,12);config.addView(design.text("Limite de fréquence de rendu",13,TwoyiUi.MUTED,false));
+        Spinner fps=new Spinner(this);fps.setBackground(design.shape(TwoyiUi.BG,12,TwoyiUi.BORDER));design.pad(fps,12);config.addView(fps,new LinearLayout.LayoutParams(-1,design.dp(54)));String[] speeds={"30 FPS","45 FPS","60 FPS","90 FPS","120 FPS"};int[] values={30,45,60,90,120};
         fps.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,speeds));
         int preferred=getSharedPreferences("runtime",MODE_PRIVATE).getInt("fps",60);
         for(int i=0;i<values.length;i++)if(values[i]==preferred)fps.setSelection(i);
@@ -29,19 +37,20 @@ public class RomPickerActivity extends Activity {
             public void onNothingSelected(AdapterView<?> a){}
             public void onItemSelected(AdapterView<?> a,View v,int pos,long id){getSharedPreferences("runtime",MODE_PRIVATE).edit().putInt("fps",values[pos]).apply();}
         });
-        button("Start selected Android",()->{int sdk=SDKS[versions.getSelectedItemPosition()];
+        design.gap(config,12);actions=config;
+        button("Démarrer le système sélectionné",()->{int sdk=SDKS[versions.getSelectedItemPosition()];
             if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class).putExtra("autoStart",true));return;}
             if(!RomCatalog.available(this,sdk)){
                 if(sdk==27){downloadOfficial();return;}
                 downloadSelected(sdk);return;}
             task("Preparing Android",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
         });
-        button("Download selected Android ROM",()->downloadSelected(SDKS[versions.getSelectedItemPosition()]));
-        button("Import compatible ROM (.7z)",()->{if(SDKS[versions.getSelectedItemPosition()]==33){message("Android 13 uses its own .vrom engine. Use Download selected Android ROM.");return;} Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
-        button("Android 13 • LineageOS 20",()->startActivity(new Intent(this,ModernAndroidActivity.class)));
-        button("Diagnostics / settings",()->startActivity(new Intent(this,SettingsActivity.class)));
-        button("Test host GPU",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
-        TextView hint=new TextView(this);hint.setText("Android 8.1: direct .7z download. Android 13 uses a separate experimental Wayondroid engine with a direct ROM download. Other versions require a compatible Twoyi ROM URL and SHA-256, or local import. No APK or browser redirects. Profiles keep their own data. Shut down the guest before switching. FPS is a requested limit, not measured performance.");layout.addView(hint);
+        button("Télécharger la ROM sélectionnée",()->downloadSelected(SDKS[versions.getSelectedItemPosition()]));
+        button("Importer une ROM (.7z)",()->{if(SDKS[versions.getSelectedItemPosition()]==33){message("Android 13 uses its own .vrom engine. Use Download selected Android ROM.");return;} Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
+        actions=design.card(layout);actions.addView(design.text("Outils et paramètres",18,TwoyiUi.TEXT,true));design.gap(actions,8);
+        button("Diagnostics / paramètres",()->startActivity(new Intent(this,SettingsActivity.class)));
+        button("Tester le GPU hôte",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
+        layout.addView(design.text("Les ROM 8.1 et 13 sont téléchargeables directement. Les autres versions nécessitent un portage compatible. 28 connexions maximum.",12,TwoyiUi.MUTED,false));
         if(state!=null)versions.setSelection(state.getInt("selection",0));
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(versions!=null)b.putInt("selection",versions.getSelectedItemPosition());}
@@ -81,7 +90,19 @@ public class RomPickerActivity extends Activity {
         if(selected>=0)versions.setSelection(selected);else for(int i=0;i<SDKS.length;i++)if(SDKS[i]==active)versions.setSelection(i);
         status.setText("Host Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MODEL);
     }
-    private void button(String text,Runnable run){Button b=new Button(this);b.setText(text);b.setOnClickListener(v->{if(!busy)run.run();});layout.addView(b);}
+    private void button(String text,Runnable run){design.add(actions,design.button(text,text.startsWith("Démarrer"),()->{if(!busy)run.run();}));}
+    private void addSystem(LinearLayout parent,int sdk,String name,String details,Runnable run){
+        LinearLayout item=design.row();design.pad(item,10);item.setBackground(design.shape(TwoyiUi.BG,14,TwoyiUi.BORDER));
+        TextView icon=design.text(sdk==27?"8.1":"13",21,TwoyiUi.ACCENT,true);icon.setGravity(android.view.Gravity.CENTER);icon.setBackground(design.shape(TwoyiUi.CARD,12,0));item.addView(icon,new LinearLayout.LayoutParams(design.dp(54),design.dp(54)));
+        LinearLayout info=design.column();info.setPadding(design.dp(12),0,design.dp(4),0);item.addView(info,new LinearLayout.LayoutParams(0,-2,1));info.addView(design.text(name,17,TwoyiUi.TEXT,true));info.addView(design.text(details,12,TwoyiUi.MUTED,false));
+        Button open=design.button("Ouvrir",true,()->{if(!busy)run.run();});item.addView(open,new LinearLayout.LayoutParams(design.dp(84),design.dp(48)));design.add(parent,item);
+    }
+    private void selectAndStart(int sdk){
+        if(sdk==33){startActivity(new Intent(this,ModernAndroidActivity.class));return;}
+        versions.setSelection(0);
+        if(!RomCatalog.available(this,sdk)){downloadOfficial();return;}
+        task("Préparation Android 8.1",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
+    }
     private void message(String text){new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK",null).show();}
     private interface Job{void run()throws Exception;}
     private void task(String label,Job job,Runnable success){if(busy)return;busy=true;status.setText(label+"…");versions.setEnabled(false);
