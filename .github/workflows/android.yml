@@ -55,6 +55,25 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
+      - name: Validate APK before distribution
+        run: |
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -s "$APK"
+          unzip -tq "$APK"
+          TOOLS="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")"
+          test -x "$TOOLS/apksigner"
+          "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 27 "$APK"
+          "$TOOLS/zipalign" -c 4 "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/twoyi-badging.txt
+          grep -q "package: name='io.twoyi'" /tmp/twoyi-badging.txt
+          grep -q "targetSdkVersion:'27'" /tmp/twoyi-badging.txt
+          grep -q "arm64-v8a" /tmp/twoyi-badging.txt
+          python3 - "$APK" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for name in ['AndroidManifest.xml','classes.dex','assets/rootfs.7z','lib/arm64-v8a/libtwoyi.so','lib/arm64-v8a/libloader.so','lib/arm64-v8a/libOpenglRender.so']:
+                  assert z.getinfo(name).file_size > 0, name
+          PY
       - name: Publish direct APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,11 +82,12 @@ jobs:
           test -s "$APK"
           mkdir -p release
           cp "$APK" release/twoyi-arm64-preview.apk
+          (cd release && sha256sum twoyi-arm64-preview.apk > twoyi-arm64-preview.apk.sha256)
           TAG="preview-${GITHUB_RUN_ID}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/twoyi-arm64-preview.apk --clobber
+            gh release upload "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --clobber
           else
-            gh release create "$TAG" release/twoyi-arm64-preview.apk --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Android 8.1 ROM included. Runtime compatibility is unverified." --prerelease
+            gh release create "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Android 8.1 ROM included. Runtime compatibility is unverified." --prerelease
           fi
       - uses: actions/upload-artifact@v4
         with:
