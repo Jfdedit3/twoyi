@@ -37,9 +37,9 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           command -v cargo-xdk || cargo install cargo-xdk --version 2.12.6 --locked
-      - name: Prepare official ROM integrity metadata (not bundled)
+      - name: Extract original ROM for standalone distribution
         run: |
-          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/assets rom-release
           curl --fail --location --retry 4 -o /tmp/twoyi.apk 'https://github.com/twoyi/twoyi/releases/download/0.5.4/twoyi_0.5.4-03211927-release.apk'
           python3 - <<'PY'
           import zipfile,pathlib,hashlib
@@ -48,11 +48,25 @@ jobs:
               entry=z.getinfo('assets/rootfs.7z')
               assert entry.file_size>1000000
               h=hashlib.sha256()
-              with z.open(entry) as r:
-                  for chunk in iter(lambda:r.read(1024*1024),b''): h.update(chunk)
+              with z.open(entry) as r, pathlib.Path('rom-release/rootfs-android-8.1-arm64.7z').open('wb') as out:
+                  for chunk in iter(lambda:r.read(1024*1024),b''):
+                      h.update(chunk)
+                      out.write(chunk)
               (dest/'factory-rom.sha256').write_text(h.hexdigest()+'\n')
           (dest/'rootfs.7z').unlink(missing_ok=True)
           PY
+          (cd rom-release && sha256sum rootfs-android-8.1-arm64.7z > rootfs-android-8.1-arm64.7z.sha256)
+      - name: Publish standalone original ROM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=rom-8.1-upstream-0.5.4
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" --pattern rootfs-android-8.1-arm64.7z --dir /tmp/existing-rom --clobber
+            cmp /tmp/existing-rom/rootfs-android-8.1-arm64.7z rom-release/rootfs-android-8.1-arm64.7z
+          else
+            gh release create "$TAG" rom-release/rootfs-android-8.1-arm64.7z rom-release/rootfs-android-8.1-arm64.7z.sha256 --target "$GITHUB_SHA" --title "Original Twoyi Android 8.1 ARM64 ROM" --notes "Unmodified rootfs.7z extracted from upstream Twoyi 0.5.4 official release. Source: https://github.com/twoyi/twoyi/releases/tag/0.5.4. This is a mirror of the original ROM, not a newer Android port." --prerelease
+          fi
       - name: Build ARM64 APK
         run: |
           chmod +x gradlew

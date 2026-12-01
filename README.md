@@ -114,10 +114,6 @@ Compile API 36; retain legacy target 27 for executable rootfs and NDK r28c for t
 
 The APK no longer embeds the approximately 200 MiB ROM. The launcher downloads the original official release and extracts its rootfs, verifies it against the SHA-256 embedded during CI, and stores the archive locally. The smaller APK is checked for ZIP integrity, signature, manifest and native payload before release. This addresses distribution failures, but device installation and guest boot still require testing.
 
-## Official Android sources (0.6.2)
+## 0.6.3 direct ROM downloads
 
-- Android 8.1: [original Twoyi release](https://github.com/twoyi/twoyi/releases/tag/0.5.4); verified in-app ROM download.
-- Android 13 and 17: the [current official Twoyi application](https://twoyi.app/android/) advertises these guest versions. Its APK is a separate application; no independently downloadable compatible rootfs or engine interoperability has been verified for this legacy fork.
-- Other Android versions: [official AOSP version tags](https://source.android.com/docs/setup/reference/build-numbers) and [source download instructions](https://source.android.com/docs/setup/download). These are development resources, not compatible ROM downloads. A port is required before importing.
-
-The manager now exposes these sources according to the selected guest version and never marks an external APK or AOSP source as a ready-to-boot ROM.
+The launcher now downloads actual .7z rootfs files without opening a browser or downloading another APK. The unmodified original Android 8.1 ROM is extracted in CI from the upstream 0.5.4 APK and published separately under the fixed ROM release tag. The app verifies the embedded SHA-256. Other guest versions require a trusted direct HTTPS .7z link and a published SHA-256, or a local compatible archive. No official ready-to-boot ROM links were verified for these versions; the original legacy engine may not support them. The Android version is checked on extraction before switching profiles. APKs, HTML pages and stock Android images are not accepted as ROM downloads.
