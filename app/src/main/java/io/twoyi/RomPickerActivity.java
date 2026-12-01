@@ -32,10 +32,12 @@ public class RomPickerActivity extends Activity {
         button("Start selected Android",()->{int sdk=SDKS[versions.getSelectedItemPosition()];
             if(!RomCatalog.available(this,sdk)){
                 if(sdk==27){downloadOfficial();return;}
-                message("ROM unavailable. Import a trusted Twoyi-compatible ARM64 rootfs. A stock AOSP image will not work.");return;}
+                showRomSources(sdk);return;}
             task("Preparing Android",()->RomCatalog.activate(this,sdk),()->{startActivity(new Intent(this,Render2Activity.class));finish();});
         });
         button("Download official Android 8.1",this::downloadOfficial);
+        button("Official sources for selected Android",()->showRomSources(SDKS[versions.getSelectedItemPosition()]));
+        button("Official new Twoyi (Android 13 / 17)",()->showModernTwoyi());
         button("Import compatible ROM (.7z)",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);});
         button("Diagnostics / settings",()->startActivity(new Intent(this,SettingsActivity.class)));
         button("Test host GPU",()->task("Testing graphics",()->Log.i("TwoyiGPU",GpuProbe.describe(this)),()->message(GpuProbe.last)));
@@ -50,8 +52,35 @@ public class RomPickerActivity extends Activity {
               if(!isFinishing()&&!isDestroyed())status.setText(total>0?"Downloading Android 8.1: "+(bytes*100/total)+"%":"Downloading: "+(bytes/1048576)+" MiB");
           })),()->message("Android 8.1 downloaded and verified. Select it and press Start."))).setNegativeButton("Cancel",null).show();
     }
+    private void openOfficial(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
+        catch(android.content.ActivityNotFoundException e){message("Open this address in a browser: "+url);}
+    }
+    private void showModernTwoyi(){
+        new AlertDialog.Builder(this).setTitle("Official Twoyi: Android 13 / 17")
+          .setMessage("The current upstream app advertises Android 8.1, 13 and 17. This is a separate application and not a verified ROM for this legacy fork. Do not uninstall this app to install another without backing up your profiles. The upstream app may use the same package name or a different signature.")
+          .setPositiveButton("Official APK download page",(d,w)->openOfficial("https://twoyi.app/android/"))
+          .setNeutralButton("Official website",(d,w)->openOfficial("https://twoyi.app/"))
+          .setNegativeButton("Cancel",null).show();
+    }
+    private void showRomSources(int sdk){
+        if(sdk==27){
+            new AlertDialog.Builder(this).setTitle("Official Android 8.1")
+              .setMessage("Original Twoyi 0.5.4 ROM. Use the verified in-app download to obtain its rootfs, or view the official release.")
+              .setPositiveButton("Download ROM",(d,w)->downloadOfficial())
+              .setNeutralButton("Original release",(d,w)->openOfficial("https://github.com/twoyi/twoyi/releases/tag/0.5.4"))
+              .setNegativeButton("Cancel",null).show();
+            return;
+        }
+        if(sdk==33){showModernTwoyi();return;}
+        new AlertDialog.Builder(this).setTitle("Android "+NAMES[versions.getSelectedItemPosition()]+" • official sources")
+          .setMessage("No verified downloadable Twoyi ROM for this version was found. Google provides official Android source trees, but these are development resources, NOT bootable ROMs for this legacy engine. A dedicated ARM64 Twoyi port with matching guest services is required.")
+          .setPositiveButton("AOSP versions / source tags",(d,w)->openOfficial("https://source.android.com/docs/setup/reference/build-numbers"))
+          .setNeutralButton("Download source instructions",(d,w)->openOfficial("https://source.android.com/docs/setup/download"))
+          .setNegativeButton("Cancel",null).show();
+    }
     private void refresh(){int selected=versions.getSelectedItemPosition(),active=RomCatalog.activeSdk(this);String[] labels=new String[SDKS.length];
-        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":" • ROM required");
+        for(int i=0;i<SDKS.length;i++)labels[i]="Android "+NAMES[i]+(SDKS[i]==active?" • active":RomCatalog.available(this,SDKS[i])?" • available":SDKS[i]==27?" • download":SDKS[i]==33?" • official new app / port required":" • port required");
         versions.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
         if(selected>=0)versions.setSelection(selected);else for(int i=0;i<SDKS.length;i++)if(SDKS[i]==active)versions.setSelection(i);
         status.setText("Host Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MODEL);
