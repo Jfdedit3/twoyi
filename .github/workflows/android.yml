@@ -74,7 +74,7 @@ jobs:
           python3 - "$APK" <<'PY'
           import sys,zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
-              for name in ['AndroidManifest.xml','classes.dex','assets/rootfs.7z','lib/arm64-v8a/libtwoyi.so','lib/arm64-v8a/libloader.so','lib/arm64-v8a/libOpenglRender.so']:
+              for name in ['AndroidManifest.xml','classes.dex','assets/factory-rom.sha256','lib/arm64-v8a/libtwoyi.so','lib/arm64-v8a/libloader.so','lib/arm64-v8a/libOpenglRender.so']:
                   assert z.getinfo(name).file_size > 0, name
           PY
       - name: Publish direct APK
@@ -90,7 +90,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --clobber
           else
-            gh release create "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; Lightweight installer; downloads the original Android 8.1 ROM on demand and validates SHA-256. Runtime compatibility is unverified." --prerelease
+            gh release create "$TAG" release/twoyi-arm64-preview.apk release/twoyi-arm64-preview.apk.sha256 --target "$GITHUB_SHA" --title "Twoyi ARM64 preview ${GITHUB_RUN_ID}" --notes "Android 16 host compatibility preview; lightweight installer; downloads the original Android 8.1 ROM on demand and validates SHA-256. Runtime compatibility is unverified." --prerelease
           fi
       - uses: actions/upload-artifact@v4
         with:
