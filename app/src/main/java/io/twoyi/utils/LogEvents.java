@@ -36,10 +36,10 @@ public class LogEvents {
     private static final RuntimeException BOOT_FAILURE = new RuntimeException("BootFailureException");
 
     public static void trackError(Throwable e) {
-        Crashes.trackError(e);
+        android.util.Log.e("Twoyi", "Runtime failure", e);
     }
     public static void trackError(Throwable e, Map<String, String> properties, Iterable<ErrorAttachmentLog> attachments) {
-        Crashes.trackError(e, properties, attachments);
+        android.util.Log.e("Twoyi", "Runtime failure: " + properties, e);
     }
 
     public static void trackBootFailure(Context context) {
@@ -51,11 +51,7 @@ public class LogEvents {
         properties.put("rom_author", info.author);
         properties.put("rom_md5", info.md5);
 
-        List<ErrorAttachmentLog> errors = new ArrayList<>();
-
-        errors.add(ErrorAttachmentLog.attachmentWithBinary(getBugreport(context), "bugreport.zip", "application/zip"));
-
-        trackError(BOOT_FAILURE, properties, errors);
+        android.util.Log.e("Twoyi", "Boot failure: " + properties);
     }
 
     public static File getLogcatFile(Context context) {

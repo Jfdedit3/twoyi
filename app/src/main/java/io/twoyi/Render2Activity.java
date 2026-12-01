@@ -53,6 +53,7 @@ import io.twoyi.utils.RomManager;
  */
 public class Render2Activity extends Activity implements View.OnTouchListener {
 
+    public static volatile boolean hasLaunched;
     private static final String TAG = "Render2Activity";
 
     private SurfaceView mSurfaceView;
@@ -79,6 +80,7 @@ public class Render2Activity extends Activity implements View.OnTouchListener {
 
             float fps = getBestFps();
             if (android.os.Build.VERSION.SDK_INT >= 30) try { surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { Log.w(TAG, "Frame rate", e); }
+            hasLaunched = true;
             Renderer.init(surface, RomManager.getLoaderPath(getApplicationContext()), xdpi, ydpi, (int) fps);
 
             Log.i(TAG, "surfaceCreated");

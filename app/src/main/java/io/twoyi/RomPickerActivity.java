@@ -16,7 +16,7 @@ public class RomPickerActivity extends Activity {
     private LinearLayout layout; private TextView status; private Spinner versions; private boolean busy;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        if(TwoyiStatusManager.getInstance().isStarted()){startActivity(new Intent(this,Render2Activity.class));finish();return;}
+        if(Render2Activity.hasLaunched || TwoyiStatusManager.getInstance().isStarted()){startActivity(new Intent(this,Render2Activity.class));finish();return;}
         ScrollView scroll=new ScrollView(this);layout=new LinearLayout(this);layout.setOrientation(1);
         int p=(int)(20*getResources().getDisplayMetrics().density);layout.setPadding(p,p,p,p);scroll.addView(layout);setContentView(scroll);
         TextView title=new TextView(this);title.setText("Twoyi • Android manager");title.setTextSize(25);layout.addView(title);

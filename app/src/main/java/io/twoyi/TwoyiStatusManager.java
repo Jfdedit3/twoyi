@@ -61,9 +61,7 @@ public class TwoyiStatusManager {
     }
 
     public boolean waitBoot(long timeout, TimeUnit unit) throws InterruptedException, BrokenBarrierException {
-        return mBootLatch.await(timeout, unit); catch (TimeoutException e) {
-            return false;
-        }
+        return mBootLatch.await(timeout, unit);
     }
 
     public void switchOs(Context context) {
